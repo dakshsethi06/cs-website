@@ -134,7 +134,7 @@ export default function VoucherPrint() {
 
       {/* Action Buttons Bar */}
       <div className="flex items-center justify-between no-print gap-3 flex-wrap bg-white rounded-xl border border-gray-200 shadow-sm" style={{ padding: "12px 16px" }}>
-        <button type="button" onClick={() => router.push(`/voucher/${voucher.id}`)} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white text-gray-700" style={{ padding: "8px 12px", fontSize: 13, fontWeight: 700 }}>
+        <button type="button" onClick={() => router.push("/voucher")} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white text-gray-700" style={{ padding: "8px 12px", fontSize: 13, fontWeight: 700 }}>
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
 

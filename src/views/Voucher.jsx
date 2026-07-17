@@ -74,6 +74,25 @@ const getAvatarBg = (name = "") => {
   return colors[index];
 };
 
+const getVoucherAmountFormat = (voucherType) => {
+  switch (voucherType) {
+    case "RECEIPT":
+    case "SAUDA_ADVANCE":
+    case "AMAD_RENT":
+    case "AMAD_LOADING":
+    case "NIKASI_BILL":
+    case "NIKASI_CASH":
+      return { prefix: "+", color: "#166534" }; // Positive (Green)
+    case "PAYMENT":
+    case "BARDANA_PURCHASE":
+    case "NIKASI_UNLOADING":
+      return { prefix: "-", color: "#B91C1C" }; // Negative (Red)
+    default:
+      return { prefix: "", color: "#111827" }; // Neutral (Black/Charcoal)
+  }
+};
+
+
 function Badge({ value, config }) {
   const c = config?.[value] || { bg: "#F3F4F6", color: "#6B7280", label: value };
   return (
@@ -678,9 +697,14 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
                             <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                               {partyName}
                             </span>
-                            <span style={{ fontSize: 16, fontWeight: 700, color: isIncoming ? "#166534" : "#B91C1C" }}>
-                              {isIncoming ? "+" : "-"}{fmt(v.totalAmount)}
-                            </span>
+                            {(() => {
+                              const fmtCfg = getVoucherAmountFormat(v.voucherType);
+                              return (
+                                <span style={{ fontSize: 16, fontWeight: 700, color: fmtCfg.color }}>
+                                  {fmtCfg.prefix}{fmt(v.totalAmount)}
+                                </span>
+                              );
+                            })()}
                           </div>
 
                           {/* Body description / commodity / mode */}
@@ -1549,7 +1573,7 @@ function RegisterTab({ vouchers, loading, filterUsers, onRefetch }) {
       {/* Summary row */}
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
         <div style={{ padding: "10px 16px", backgroundColor: "#F0FDF4", borderRadius: 8, fontSize: 13, color: "#166534", fontWeight: 600 }}>
-          {filtered.length} voucher{filtered.length !== 1 ? "s" : ""}
+          {filtered.length} transaction{filtered.length !== 1 ? "s" : ""}
         </div>
         <div style={{ padding: "10px 16px", backgroundColor: "#EFF6FF", borderRadius: 8, fontSize: 13, color: "#1D4ED8", fontWeight: 600 }}>
           Total: {fmt(totalAmount)}
@@ -1637,9 +1661,14 @@ function RegisterTab({ vouchers, loading, filterUsers, onRefetch }) {
                             <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                               {partyName}
                             </span>
-                            <span style={{ fontSize: 16, fontWeight: 700, color: isIncoming ? "#166534" : "#B91C1C" }}>
-                              {isIncoming ? "+" : "-"}{fmt(v.totalAmount)}
-                            </span>
+                            {(() => {
+                              const fmtCfg = getVoucherAmountFormat(v.voucherType);
+                              return (
+                                <span style={{ fontSize: 16, fontWeight: 700, color: fmtCfg.color }}>
+                                  {fmtCfg.prefix}{fmt(v.totalAmount)}
+                                </span>
+                              );
+                            })()}
                           </div>
 
                           {/* Body description / commodity / mode */}

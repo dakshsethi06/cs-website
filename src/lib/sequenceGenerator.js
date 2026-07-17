@@ -48,7 +48,7 @@ export async function generateSequentialId(
       // If sequence doesn't exist, it will be created on first use
       const result = await prisma.$queryRaw`
         SELECT nextval(
-          'seq_' || ${sequenceName} || '_' || ${coldStorageId}
+          'public.seq_' || ${sequenceName} || '_' || ${coldStorageId}
         )::bigint AS next_value
       `;
 
@@ -65,7 +65,7 @@ export async function generateSequentialId(
         // Sequence doesn't exist yet — create it
         try {
           await prisma.$executeRawUnsafe(`
-            CREATE SEQUENCE IF NOT EXISTS "seq_${sequenceName}_${coldStorageId}"
+            CREATE SEQUENCE IF NOT EXISTS public."seq_${sequenceName}_${coldStorageId}"
             START 1
             INCREMENT 1
             MINVALUE 1
@@ -140,7 +140,7 @@ export async function resetSequence(coldStorageId, sequenceName) {
 
   try {
     await prisma.$executeRawUnsafe(`
-      ALTER SEQUENCE "seq_${sequenceName}_${coldStorageId}"
+      ALTER SEQUENCE public."seq_${sequenceName}_${coldStorageId}"
       RESTART WITH 1
     `);
   } catch {
