@@ -48,10 +48,23 @@ export async function GET(request, { params }) {
     return NextResponse.json({ error: "Voucher not found" }, { status: 404 });
   }
 
+  // Fetch linked payment details if applicable to retrieve paymentMode
+  let payment = null;
+  if (voucher.sourceId && ["RECEIPT", "PAYMENT"].includes(voucher.sourceModule)) {
+    payment = await prisma.payment.findFirst({
+      where: { id: voucher.sourceId, coldStorageId }
+    });
+  }
+
   const maps = await loadVoucherReferenceMaps({ vouchers: [voucher] });
+  const shaped = shapeVoucher(voucher, maps);
 
   return NextResponse.json({
-    voucher: shapeVoucher(voucher, maps),
+    voucher: {
+      ...shaped,
+      paymentMode: payment?.paymentMode || null,
+      paymentReference: payment?.reference || null,
+    },
     facility: facility
       ? {
           name: facility.name,

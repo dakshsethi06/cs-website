@@ -388,7 +388,7 @@ export async function GET(request) {
   const lotIds = [...new Set(vouchers.flatMap((voucher) => voucher.lines.map((line) => line.lotId)).filter(Boolean))];
 
   const [users, farmers, vendors, lots] = await Promise.all([
-    userIds.length ? prisma.user.findMany({ where: { id: { in: userIds }, coldStorageId }, select: { id: true, name: true, role: true } }) : [],
+    userIds.length ? prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, role: true } }) : [],
     farmerIds.length ? prisma.farmer.findMany({ where: { id: { in: farmerIds }, coldStorageId }, select: { id: true, name: true, accountNumber: true } }) : [],
     vendorIds.length ? prisma.vendor.findMany({ where: { id: { in: vendorIds }, coldStorageId }, select: { id: true, name: true, vendorCode: true } }) : [],
     lotIds.length ? prisma.amadLot.findMany({ where: { id: { in: lotIds }, coldStorageId }, select: { id: true, amadNumber: true, commodity: true } }) : [],
@@ -407,71 +407,71 @@ export async function GET(request) {
   const [nikasis, saudas, paymentsById, bardanaRows, billingEntries] = await Promise.all([
     nikasiIds.length
       ? prisma.nikasiTransaction.findMany({
-          where: { id: { in: nikasiIds }, coldStorageId },
-          select: {
-            id: true,
-            nikasiNumber: true,
-            dispatchMode: true,
-          },
-        })
+        where: { id: { in: nikasiIds }, coldStorageId },
+        select: {
+          id: true,
+          nikasiNumber: true,
+          dispatchMode: true,
+        },
+      })
       : [],
     saudaIds.length
       ? prisma.saudaEntry.findMany({
-          where: { id: { in: saudaIds }, coldStorageId },
-          select: {
-            id: true,
-            saudaNumber: true,
-            packets: true,
-            dispatchedPackets: true,
-            dueAmount: true,
-            status: true,
-            settlementStatus: true,
-          },
-        })
+        where: { id: { in: saudaIds }, coldStorageId },
+        select: {
+          id: true,
+          saudaNumber: true,
+          packets: true,
+          dispatchedPackets: true,
+          dueAmount: true,
+          status: true,
+          settlementStatus: true,
+        },
+      })
       : [],
     paymentIds.length
       ? prisma.payment.findMany({
-          where: { id: { in: paymentIds }, coldStorageId },
-          select: {
-            id: true,
-            status: true,
-            reference: true,
-            amount: true,
-          },
-        })
+        where: { id: { in: paymentIds }, coldStorageId },
+        select: {
+          id: true,
+          status: true,
+          reference: true,
+          amount: true,
+        },
+      })
       : [],
     voucherIds.length
       ? prisma.bardanaEntry.findMany({
-          where: { voucherId: { in: voucherIds }, coldStorageId },
-          select: {
-            voucherId: true,
-            amount: true,
-            paidAmount: true,
-            balanceAmount: true,
-            paymentType: true,
-            direction: true,
-          },
-        })
+        where: { voucherId: { in: voucherIds }, coldStorageId },
+        select: {
+          voucherId: true,
+          amount: true,
+          paidAmount: true,
+          balanceAmount: true,
+          paymentType: true,
+          direction: true,
+        },
+      })
       : [],
     [...new Set([...lotIds, ...nikasiIds])].length
       ? prisma.billingEntry.findMany({
-          where: {
-            coldStorageId,
-            OR: [
-              lotIds.length ? { lotId: { in: lotIds } } : undefined,
-              nikasiIds.length ? { nikasiId: { in: nikasiIds } } : undefined,
-            ].filter(Boolean),
-          },
-          select: {
-            id: true,
-            lotId: true,
-            nikasiId: true,
-            farmerId: true,
-            chargeType: true,
-            description: true,
-            status: true,
-          },
-        })
+        where: {
+          coldStorageId,
+          OR: [
+            lotIds.length ? { lotId: { in: lotIds } } : undefined,
+            nikasiIds.length ? { nikasiId: { in: nikasiIds } } : undefined,
+          ].filter(Boolean),
+        },
+        select: {
+          id: true,
+          lotId: true,
+          nikasiId: true,
+          farmerId: true,
+          chargeType: true,
+          description: true,
+          status: true,
+        },
+      })
       : [],
   ]);
 
@@ -481,18 +481,18 @@ export async function GET(request) {
   ])];
   const referencePayments = paymentReferences.length
     ? await prisma.payment.findMany({
-        where: {
-          coldStorageId,
-          reference: { in: paymentReferences },
-          status: { not: "CANCELLED" },
-        },
-        select: {
-          id: true,
-          status: true,
-          reference: true,
-          amount: true,
-        },
-      })
+      where: {
+        coldStorageId,
+        reference: { in: paymentReferences },
+        status: { not: "CANCELLED" },
+      },
+      select: {
+        id: true,
+        status: true,
+        reference: true,
+        amount: true,
+      },
+    })
     : [];
 
   const nikasiMap = new Map(nikasis.map((item) => [item.id, item]));
@@ -580,6 +580,7 @@ export async function GET(request) {
       sourceModule: voucher.sourceModule,
       sourceId: voucher.sourceId,
       voucherDate: voucher.voucherDate.toISOString().slice(0, 10),
+      createdAt: voucher.createdAt ? voucher.createdAt.toISOString() : null,
       narration: voucher.narration || "-",
       totalAmount: Number(voucher.totalAmount || 0),
       status: voucher.status,
@@ -606,30 +607,30 @@ export async function GET(request) {
       })),
       lastAudit: voucher.audits[0]
         ? {
-            action: voucher.audits[0].action,
-            note: voucher.audits[0].note || "",
-            userId: voucher.audits[0].userId,
-          }
+          action: voucher.audits[0].action,
+          note: voucher.audits[0].note || "",
+          userId: voucher.audits[0].userId,
+        }
         : null,
     };
   });
 
   const filtered = search
     ? shaped.filter((voucher) => {
-        const haystack = [
-          voucher.voucherNumber,
-          voucher.voucherType,
-          voucher.sourceModule,
-          voucher.narration,
-          voucher.createdByName,
-          ...voucher.parties.map((party) => `${party.name} ${party.code || ""}`),
-          ...voucher.lots.map((lot) => `${lot.amadNumber} ${lot.commodity || ""}`),
-        ]
-          .join(" ")
-          .toLowerCase();
+      const haystack = [
+        voucher.voucherNumber,
+        voucher.voucherType,
+        voucher.sourceModule,
+        voucher.narration,
+        voucher.createdByName,
+        ...voucher.parties.map((party) => `${party.name} ${party.code || ""}`),
+        ...voucher.lots.map((lot) => `${lot.amadNumber} ${lot.commodity || ""}`),
+      ]
+        .join(" ")
+        .toLowerCase();
 
-        return haystack.includes(search);
-      })
+      return haystack.includes(search);
+    })
     : shaped;
 
   return NextResponse.json({

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import {
   Receipt, IndianRupee, TrendingUp, Clock3, CheckCircle2,
   XCircle, PlusCircle, Users, BookOpen, Landmark, ArrowRightLeft,
@@ -13,6 +13,10 @@ import useFetch from "../hooks/useFetch";
 import entityService from "../services/entityService";
 import { ledgerAccountDefinitions, LEDGER_ACCOUNT_CODES } from "../lib/ledgerAccounts";
 import {
+  TRANSACTION_CATEGORIES, PAYMENT_MODES, TRANSACTION_STATUSES,
+  DATE_FILTERS, getCategoryForVoucherType, PAGINATION_BATCH_SIZE,
+} from "../lib/transactionTaxonomy";
+import {
   Button, FormField, FormGroup, MetricCard, PageHero, PageTabs,
   SelectInput as UiSelectInput, StickyActionBar,
   TextArea as UiTextArea, TextInput as UiTextInput,
@@ -21,26 +25,26 @@ import {
 // ─── Voucher type visual config ───────────────────────────────────────────────
 
 const VTYPE = {
-  AMAD_RENT:         { label: "Amad Rent",         bg: "#EFF6FF", color: "#1D4ED8", Icon: Wheat },
-  AMAD_LOADING:      { label: "Amad Loading",       bg: "#F0FDF4", color: "#166534", Icon: Wheat },
-  NIKASI_BILL:       { label: "Nikasi Bill",         bg: "#FEF3C7", color: "#92400E", Icon: ArrowUpRight },
-  NIKASI_CASH:       { label: "Nikasi Cash",         bg: "#FEF9C3", color: "#7C6F00", Icon: ArrowUpRight },
-  NIKASI_UNLOADING:  { label: "Nikasi Unloading",    bg: "#FFF7ED", color: "#C2410C", Icon: ArrowUpRight },
-  BARDANA_ISSUE:     { label: "Bardana Issue",       bg: "#F5F3FF", color: "#6D28D9", Icon: Shuffle },
-  BARDANA_PURCHASE:  { label: "Bardana Purchase",    bg: "#EDE9FE", color: "#5B21B6", Icon: Shuffle },
-  BARDANA_RETURN:    { label: "Bardana Return",      bg: "#F3F4F6", color: "#374151", Icon: Shuffle },
-  BARDANA_TRANSFER:  { label: "Bardana Transfer",    bg: "#E0E7FF", color: "#3730A3", Icon: Shuffle },
-  SAUDA_ADVANCE:     { label: "Sauda Advance",       bg: "#ECFDF5", color: "#065F46", Icon: IndianRupee },
-  RECEIPT:           { label: "Receipt",             bg: "#DCFCE7", color: "#14532D", Icon: ArrowDownLeft },
-  PAYMENT:           { label: "Payment",             bg: "#FEE2E2", color: "#991B1B", Icon: ArrowUpRight },
-  CONTRA:            { label: "Contra",              bg: "#F3F4F6", color: "#374151", Icon: ArrowRightLeft },
-  JOURNAL:           { label: "Journal",             bg: "#FDF4FF", color: "#701A75", Icon: PenLine },
+  AMAD_RENT: { label: "Amad Rent", bg: "#EFF6FF", color: "#1D4ED8", Icon: Wheat },
+  AMAD_LOADING: { label: "Amad Loading", bg: "#F0FDF4", color: "#166534", Icon: Wheat },
+  NIKASI_BILL: { label: "Nikasi Bill", bg: "#FEF3C7", color: "#92400E", Icon: ArrowUpRight },
+  NIKASI_CASH: { label: "Nikasi Cash", bg: "#FEF9C3", color: "#7C6F00", Icon: ArrowUpRight },
+  NIKASI_UNLOADING: { label: "Nikasi Unloading", bg: "#FFF7ED", color: "#C2410C", Icon: ArrowUpRight },
+  BARDANA_ISSUE: { label: "Bardana Issue", bg: "#F5F3FF", color: "#6D28D9", Icon: Shuffle },
+  BARDANA_PURCHASE: { label: "Bardana Purchase", bg: "#EDE9FE", color: "#5B21B6", Icon: Shuffle },
+  BARDANA_RETURN: { label: "Bardana Return", bg: "#F3F4F6", color: "#374151", Icon: Shuffle },
+  BARDANA_TRANSFER: { label: "Bardana Transfer", bg: "#E0E7FF", color: "#3730A3", Icon: Shuffle },
+  SAUDA_ADVANCE: { label: "Sauda Advance", bg: "#ECFDF5", color: "#065F46", Icon: IndianRupee },
+  RECEIPT: { label: "Receipt", bg: "#DCFCE7", color: "#14532D", Icon: ArrowDownLeft },
+  PAYMENT: { label: "Payment", bg: "#FEE2E2", color: "#991B1B", Icon: ArrowUpRight },
+  CONTRA: { label: "Contra", bg: "#F3F4F6", color: "#374151", Icon: ArrowRightLeft },
+  JOURNAL: { label: "Journal", bg: "#FDF4FF", color: "#701A75", Icon: PenLine },
 };
 
 const STATUS = {
-  PAID:      { bg: "#DCFCE7", color: "#14532D", label: "Paid" },
-  PARTIAL:   { bg: "#FEF3C7", color: "#92400E", label: "Partial" },
-  PENDING:   { bg: "#FFF7ED", color: "#C2410C", label: "Pending" },
+  PAID: { bg: "#DCFCE7", color: "#14532D", label: "Paid" },
+  PARTIAL: { bg: "#FEF3C7", color: "#92400E", label: "Partial" },
+  PENDING: { bg: "#FFF7ED", color: "#C2410C", label: "Pending" },
   CANCELLED: { bg: "#F3F4F6", color: "#6B7280", label: "Cancelled" },
 };
 
@@ -48,6 +52,7 @@ const STATUS = {
 
 const fmt = (n) => `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const fmtDateTime = (d) => d ? new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 
 const getInitials = (name = "") => {
   const parts = name.trim().split(/\s+/);
@@ -90,10 +95,10 @@ function TypeBadge({ type }) {
 // ─── TABS ─────────────────────────────────────────────────────────────────────
 
 const TABS = [
-  { id: "overview",    label: "Dashboard",      icon: Wallet },
-  { id: "register",   label: "Voucher Register", icon: BookOpen },
-  { id: "entry",      label: "New Entry",        icon: PlusCircle },
-  { id: "performance", label: "User Activity",   icon: Users },
+  { id: "overview", label: "Dashboard", icon: Wallet },
+  { id: "register", label: "Transactions", icon: BookOpen },
+  { id: "entry", label: "New Entry", icon: PlusCircle },
+  { id: "performance", label: "User Activity", icon: Users },
 ];
 
 // ─── Manual Entry type definitions ────────────────────────────────────────────
@@ -173,7 +178,10 @@ const PARTY_TYPES = [
 function OverviewTab({ vouchers, loading, rawSummary = {} }) {
   const [selectedTxn, setSelectedTxn] = useState(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [filters, setFilters] = useState({ search: "", type: "", mode: "", dateRange: "today", farmerOnly: false, pendingOnly: false });
+  const [filters, setFilters] = useState({ search: "", type: "", mode: "", status: "", cashier: "", dateRange: "today", from: "", to: "", farmerOnly: false, pendingOnly: false });
+  // PRD 6.2 — Pagination: infinite scrolling with lazy loading (batch size 50)
+  const [visibleCount, setVisibleCount] = useState(PAGINATION_BATCH_SIZE);
+  const sentinelRef = useRef(null);
 
   const stats = useMemo(() => {
     if (!vouchers || vouchers.length === 0) {
@@ -217,16 +225,16 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
       .reduce((s, v) => s + Number(v.totalAmount || 0), 0);
 
     const cashBalance = vouchers.reduce((sum, v) => {
-      const cashLines = v.lines.filter(l => 
-        l.ledgerAccountCode === LEDGER_ACCOUNT_CODES.CASH || 
+      const cashLines = v.lines.filter(l =>
+        l.ledgerAccountCode === LEDGER_ACCOUNT_CODES.CASH ||
         (l.ledgerAccountName || "").toLowerCase().includes("cash")
       );
       return sum + cashLines.reduce((s, l) => s + (l.debitAmount || 0) - (l.creditAmount || 0), 0);
     }, 0);
 
     const bankBalance = vouchers.reduce((sum, v) => {
-      const bankLines = v.lines.filter(l => 
-        l.ledgerAccountCode === LEDGER_ACCOUNT_CODES.BANK || 
+      const bankLines = v.lines.filter(l =>
+        l.ledgerAccountCode === LEDGER_ACCOUNT_CODES.BANK ||
         (l.ledgerAccountName || "").toLowerCase().includes("bank")
       );
       return sum + bankLines.reduce((s, l) => s + (l.debitAmount || 0) - (l.creditAmount || 0), 0);
@@ -246,7 +254,7 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
   const filteredVouchers = useMemo(() => {
     if (!vouchers) return [];
     let list = [...vouchers];
-    
+
     // Date filter
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -255,28 +263,38 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
 
     if (filters.dateRange === "today") {
       list = list.filter(v => new Date(v.voucherDate).getTime() >= today);
+    } else if (filters.dateRange === "yesterday") {
+      const yStart = today - 24 * 60 * 60 * 1000;
+      list = list.filter(v => {
+        const t = new Date(v.voucherDate).getTime();
+        return t >= yStart && t < today;
+      });
     } else if (filters.dateRange === "week") {
       list = list.filter(v => new Date(v.voucherDate).getTime() >= oneWeekAgo);
     } else if (filters.dateRange === "month") {
       list = list.filter(v => new Date(v.voucherDate).getTime() >= oneMonthAgo);
+    } else if (filters.dateRange === "fy") {
+      // Indian Financial Year: 1 April → 31 March
+      const fyStartYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+      const fyStart = new Date(fyStartYear, 3, 1).getTime();
+      list = list.filter(v => new Date(v.voucherDate).getTime() >= fyStart);
+    } else if (filters.dateRange === "custom") {
+      if (filters.from) list = list.filter(v => new Date(v.voucherDate).getTime() >= new Date(filters.from).getTime());
+      if (filters.to) list = list.filter(v => new Date(v.voucherDate).getTime() <= new Date(filters.to).getTime() + 24 * 60 * 60 * 1000 - 1);
     }
 
-    // Type filter
-    if (filters.type === "incoming") {
-      list = list.filter(v => v.voucherType === "RECEIPT" || v.voucherType === "AMAD_RENT");
-    } else if (filters.type === "outgoing") {
-      list = list.filter(v => v.voucherType === "PAYMENT" || v.voucherType === "NIKASI_UNLOADING");
-    } else if (filters.type === "adjustment") {
-      list = list.filter(v => v.voucherType === "CONTRA" || v.voucherType === "JOURNAL");
+    // Type filter (PRD 6.1 Transaction Taxonomy categories)
+    if (filters.type) {
+      list = list.filter(v => getCategoryForVoucherType(v.voucherType) === filters.type);
     }
 
     // Mode filter
     if (filters.mode) {
       list = list.filter(v => {
         const mode = filters.mode.toLowerCase();
-        return (v.paymentMode || "").toLowerCase() === mode || 
-               (v.narration || "").toLowerCase().includes(mode) ||
-               v.lines.some(l => (l.ledgerAccountName || "").toLowerCase().includes(mode));
+        return (v.paymentMode || "").toLowerCase() === mode ||
+          (v.narration || "").toLowerCase().includes(mode) ||
+          v.lines.some(l => (l.ledgerAccountName || "").toLowerCase().includes(mode));
       });
     }
 
@@ -290,27 +308,65 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
       list = list.filter(v => v.status === "PENDING");
     }
 
+    // Status filter (PRD 6.2 Attributes)
+    if (filters.status) {
+      list = list.filter(v => v.status === filters.status);
+    }
+
+    // Cashier / Manager filter (PRD 6.2 Attributes)
+    if (filters.cashier) {
+      list = list.filter(v => (v.createdByName || "System") === filters.cashier);
+    }
+
     // Omni Search
     if (filters.search) {
       const q = filters.search.toLowerCase();
       list = list.filter(v => [
         v.voucherNumber, v.narration, v.createdByName,
-        ...(v.parties||[]).map(p => p.name + " " + (p.code||"")),
-        ...(v.lots||[]).map(l => l.amadNumber + " " + (l.commodity||"")),
+        ...(v.parties || []).map(p => p.name + " " + (p.code || "")),
+        ...(v.lots || []).map(l => l.amadNumber + " " + (l.commodity || "")),
       ].join(" ").toLowerCase().includes(q));
     }
 
     return list;
   }, [vouchers, filters]);
 
+  // PRD 6.2 — Lazy loaded slice for infinite scrolling
+  const paginatedVouchers = useMemo(
+    () => filteredVouchers.slice(0, visibleCount),
+    [filteredVouchers, visibleCount]
+  );
+
+  // Reset pagination when filters change
+  useEffect(() => { setVisibleCount(PAGINATION_BATCH_SIZE); }, [filters]);
+
+  // IntersectionObserver sentinel — load next batch when reaching bottom
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting) {
+        setVisibleCount(c => Math.min(c + PAGINATION_BATCH_SIZE, filteredVouchers.length));
+      }
+    }, { rootMargin: "200px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [filteredVouchers.length]);
+
+  // Distinct cashier list for attribute filter
+  const cashierOptions = useMemo(() => {
+    const names = new Set((vouchers || []).map(v => v.createdByName || "System"));
+    return [...names].sort();
+  }, [vouchers]);
+
   // Group timeline by Day
   const timelineGroups = useMemo(() => {
     const groups = {};
-    filteredVouchers.forEach(v => {
+    paginatedVouchers.forEach(v => {
       const d = new Date(v.voucherDate);
       const todayStr = new Date().toDateString();
       const yesterdayStr = new Date(Date.now() - 24 * 60 * 60 * 1000).toDateString();
-      
+
       let key = d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
       if (d.toDateString() === todayStr) key = "TODAY";
       else if (d.toDateString() === yesterdayStr) key = "YESTERDAY";
@@ -319,7 +375,7 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
       groups[key].push(v);
     });
     return groups;
-  }, [filteredVouchers]);
+  }, [paginatedVouchers]);
 
   // Generate SVG cashflow chart coordinates
   const cashFlowChartData = useMemo(() => {
@@ -414,18 +470,18 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           {/* Quick Date Pills */}
           <div style={{ display: "flex", gap: 6, border: "1px solid #E5E7EB", padding: 3, borderRadius: 8, backgroundColor: "#F9FAFB" }}>
-            {["today", "week", "month", "all"].map(range => (
+            {DATE_FILTERS.map(({ id, label }) => (
               <button
-                key={range}
-                onClick={() => setFilters(f => ({ ...f, dateRange: range }))}
+                key={id}
+                onClick={() => setFilters(f => ({ ...f, dateRange: id }))}
                 style={{
                   padding: "6px 12px", border: "none", borderRadius: 6, fontSize: 12, fontWeight: 600, cursor: "pointer",
-                  backgroundColor: filters.dateRange === range ? "#fff" : "transparent",
-                  color: filters.dateRange === range ? "#0F766E" : "#6B7280",
-                  boxShadow: filters.dateRange === range ? "0 1px 3px rgba(0,0,0,0.08)" : "none"
+                  backgroundColor: filters.dateRange === id ? "#fff" : "transparent",
+                  color: filters.dateRange === id ? "#0F766E" : "#6B7280",
+                  boxShadow: filters.dateRange === id ? "0 1px 3px rgba(0,0,0,0.08)" : "none"
                 }}
               >
-                {range.charAt(0).toUpperCase() + range.slice(1)}
+                {label}
               </button>
             ))}
           </div>
@@ -477,6 +533,17 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
           </button>
         </div>
 
+        {/* PRD 6.2 — Custom Date Range */}
+        {filters.dateRange === "custom" && (
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <input type="date" value={filters.from} onChange={e => setFilters(f => ({ ...f, from: e.target.value }))}
+              style={{ padding: "8px 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 12 }} />
+            <span style={{ fontSize: 12, color: "#6B7280" }}>to</span>
+            <input type="date" value={filters.to} onChange={e => setFilters(f => ({ ...f, to: e.target.value }))}
+              style={{ padding: "8px 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 12 }} />
+          </div>
+        )}
+
         {/* Toggleable Advanced Dropdowns */}
         {showAdvanced && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, paddingTop: 10, borderTop: "1px solid #F3F4F6" }}>
@@ -488,9 +555,9 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
                 style={{ padding: "8px 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 12, backgroundColor: "#fff", outline: "none", width: "100%" }}
               >
                 <option value="">All Transactions</option>
-                <option value="incoming">Incoming (⬆️)</option>
-                <option value="outgoing">Outgoing (⬇️)</option>
-                <option value="adjustment">Adjustments (🧾)</option>
+                {Object.values(TRANSACTION_CATEGORIES).map(cat => (
+                  <option key={cat.id} value={cat.id}>{cat.label}</option>
+                ))}
               </select>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -501,17 +568,36 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
                 style={{ padding: "8px 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 12, backgroundColor: "#fff", outline: "none", width: "100%" }}
               >
                 <option value="">All Modes</option>
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="Bank">Bank Transfer</option>
-                <option value="Cheque">Cheque</option>
+                {PAYMENT_MODES.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <label style={{ fontSize: 11, fontWeight: 600, color: "#6B7280" }}>Status</label>
+              <select
+                value={filters.status}
+                onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
+                style={{ padding: "8px 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 12, backgroundColor: "#fff", outline: "none", width: "100%" }}
+              >
+                <option value="">All Statuses</option>
+                {TRANSACTION_STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <label style={{ fontSize: 11, fontWeight: 600, color: "#6B7280" }}>Cashier / Manager</label>
+              <select
+                value={filters.cashier}
+                onChange={e => setFilters(f => ({ ...f, cashier: e.target.value }))}
+                style={{ padding: "8px 10px", border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 12, backgroundColor: "#fff", outline: "none", width: "100%" }}
+              >
+                <option value="">All Users</option>
+                {cashierOptions.map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </div>
           </div>
         )}
       </div>
 
-            {/* Transaction Timeline (Paytm / PhonePe / GPay Style) */}
+      {/* Transaction Timeline (Paytm / PhonePe / GPay Style) */}
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {loading ? (
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm" style={{ padding: "40px", textAlign: "center", color: "#9CA3AF", fontSize: 13 }}>
@@ -596,7 +682,7 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
                               {isIncoming ? "+" : "-"}{fmt(v.totalAmount)}
                             </span>
                           </div>
-                          
+
                           {/* Body description / commodity / mode */}
                           <div style={{ fontSize: 12, color: "#6B7280", marginTop: 4, textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                             {v.narration || "No remarks"}
@@ -647,8 +733,7 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
                         </button>
                         <button
                           onClick={() => {
-                            setSelectedTxn(v);
-                            setTimeout(() => { window.print(); }, 150);
+                            window.open(`/voucher/${v.id}/print`, "_blank");
                           }}
                           style={{ border: "none", backgroundColor: "transparent", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, color: "#4B5563", fontWeight: 600 }}
                         >
@@ -656,8 +741,8 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
                         </button>
                         <button
                           onClick={() => {
-                            navigator.clipboard.writeText(window.location.origin + "/voucher/" + v.id);
-                            alert("Transaction shareable link copied to clipboard!");
+                            navigator.clipboard.writeText(window.location.origin + "/voucher/" + v.id + "/print");
+                            alert("Voucher receipt link copied to clipboard!");
                           }}
                           style={{ border: "none", backgroundColor: "transparent", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, color: "#4B5563", fontWeight: 600 }}
                         >
@@ -671,9 +756,18 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
             </div>
           ))
         )}
+
+        {/* PRD 6.2 — Infinite scroll sentinel + progress indicator */}
+        {!loading && filteredVouchers.length > 0 && (
+          <div ref={sentinelRef} style={{ textAlign: "center", padding: "14px 0", fontSize: 12, color: "#9CA3AF" }}>
+            {visibleCount < filteredVouchers.length
+              ? `Loading more… (showing ${Math.min(visibleCount, filteredVouchers.length)} of ${filteredVouchers.length})`
+              : `Showing all ${filteredVouchers.length} transaction${filteredVouchers.length !== 1 ? "s" : ""}`}
+          </div>
+        )}
       </div>
 
-            {/* Detailed Transaction Drawer Modal */}
+      {/* Detailed Transaction Drawer Modal */}
       {selectedTxn && (
         <TransactionDrawer txn={selectedTxn} onClose={() => setSelectedTxn(null)} />
       )}
@@ -713,7 +807,7 @@ function TransactionDrawer({ txn, onClose }) {
       setLoading(false);
     }
   };
-  
+
   return (
     <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(0,0,0,0.4)", zIndex: 100, display: "flex", justifyContent: "flex-end" }}>
       <div style={{ width: 420, height: "100%", backgroundColor: "#fff", display: "flex", flexDirection: "column", boxShadow: "-4px 0 24px rgba(0,0,0,0.15)" }}>
@@ -761,9 +855,20 @@ function TransactionDrawer({ txn, onClose }) {
               <span style={{ fontSize: 13, color: "#6B7280" }}>Payment Method</span>
               <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>{txn.paymentMode || "Cash"}</span>
             </div>
+            {/* PRD 5.3 Timestamps: Date, Time */}
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ fontSize: 13, color: "#6B7280" }}>Date & Time</span>
+              <span style={{ fontSize: 13, color: "#6B7280" }}>Date</span>
               <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>{fmtDate(txn.voucherDate)}</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 13, color: "#6B7280" }}>Time</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: "#111827" }}>
+                {new Date(txn.createdAt || txn.voucherDate).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 13, color: "#6B7280" }}>Status</span>
+              <Badge value={txn.status} config={STATUS} />
             </div>
             {party && (
               <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -805,6 +910,41 @@ function TransactionDrawer({ txn, onClose }) {
                 <span style={{ fontSize: 12, color: "#374151", lineHeight: 1.4 }}>{txn.narration}</span>
               </div>
             )}
+          </div>
+
+          {/* PRD 5.3 Additional Info: Attachments, Digital Receipt */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px dashed #E5E7EB", paddingTop: 16 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: "#4B5563" }}>Additional Info</span>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 13, color: "#6B7280" }}>Attachments</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: "#9CA3AF" }}>
+                {txn.attachments?.length ? `${txn.attachments.length} file(s)` : "No attachments"}
+              </span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 13, color: "#6B7280" }}>Digital Receipt</span>
+              <button
+                onClick={() => window.open(`/voucher/${txn.id}/print`, "_blank")}
+                style={{ border: "1px solid #E5E7EB", backgroundColor: "#fff", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 600, color: "#0F766E", cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}
+              >
+                <FileText size={11} /> Generate
+              </button>
+            </div>
+          </div>
+
+          {/* PRD 5.3 System Info: Audit Log summary */}
+          <div className="bg-gray-50 rounded-xl" style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "#4B5563", display: "flex", alignItems: "center", gap: 6 }}>
+              <ShieldCheck size={13} color="#0F766E" /> Audit Log Summary
+            </div>
+            <div style={{ fontSize: 12, color: "#6B7280", display: "flex", flexDirection: "column", gap: 4 }}>
+              <span>• Created by <b>{txn.createdByName || "System"}</b> on {fmtDateTime(txn.createdAt || txn.voucherDate)}</span>
+              {txn.updatedAt && txn.updatedAt !== txn.createdAt && (
+                <span>• Last modified on {fmtDateTime(txn.updatedAt)}</span>
+              )}
+              <span>• Current status: <b>{txn.status}</b></span>
+              {txn.status === "CANCELLED" && <span style={{ color: "#DC2626" }}>• This transaction was reversed/cancelled.</span>}
+            </div>
           </div>
 
           {/* Ledger Accounts Details */}
@@ -862,7 +1002,7 @@ function TransactionDrawer({ txn, onClose }) {
         {/* Footer actions */}
         <div style={{ padding: "20px 24px", borderTop: "1px solid #E5E7EB", display: "flex", gap: 10 }}>
           <button
-            onClick={() => window.print()}
+            onClick={() => window.open(`/voucher/${txn.id}/print`, "_blank")}
             style={{
               flex: 1, padding: "10px 14px", border: "1px solid #E5E7EB", borderRadius: 8, backgroundColor: "#fff",
               color: "#374151", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6
@@ -877,10 +1017,25 @@ function TransactionDrawer({ txn, onClose }) {
 }
 
 // ─── TRANSACTION WIZARD MODAL ────────────────────────────────────────────────
-function TransactionWizardModal({ onClose }) {
+// ─── TRANSACTION WIZARD MODAL ────────────────────────────────────────────────
+function TransactionWizardModal({ onClose, onSuccess }) {
   const [step, setStep] = useState(1);
   const [txnType, setTxnType] = useState("RECEIPT");
-  const [formData, setFormData] = useState({ amount: "", partyId: "", partyType: "Farmer", note: "", paymentMode: "Cash" });
+  const [formData, setFormData] = useState({
+    amount: "",
+    partyId: "",
+    partyType: "Farmer",
+    note: "",
+    paymentMode: "Cash",
+    debitAccountCode: "",
+    creditAccountCode: "",
+    debitPartyType: "",
+    debitPartyId: "",
+    creditPartyType: "",
+    creditPartyId: "",
+  });
+  const [createdVoucher, setCreatedVoucher] = useState(null);
+  const [attachments, setAttachments] = useState([]);
 
   const { data: farmersData } = useFetch(() => entityService.getFarmers(), []);
   const { data: vendorsData } = useFetch(() => entityService.getVendors(), []);
@@ -892,18 +1047,39 @@ function TransactionWizardModal({ onClose }) {
 
   const handleSubmit = async () => {
     try {
-      await entityService.createManualVoucher({
+      const payload = {
         voucherType: txnType,
         amount: parseFloat(formData.amount),
-        partyType: formData.partyType,
-        partyId: formData.partyId,
-        paymentMode: formData.paymentMode,
-        note: formData.note,
-        voucherDate: new Date().toISOString().slice(0, 10)
-      });
-      alert("Transaction successfully posted!");
-      onClose();
-      window.location.reload();
+        note: formData.note || null,
+        voucherDate: new Date().toISOString().slice(0, 10),
+      };
+
+      if (txnType === "JOURNAL") {
+        payload.debitAccountCode = formData.debitAccountCode;
+        payload.creditAccountCode = formData.creditAccountCode;
+        if (formData.debitPartyType && formData.debitPartyId) {
+          payload.debitPartyType = formData.debitPartyType;
+          payload.debitPartyId = formData.debitPartyId;
+        }
+        if (formData.creditPartyType && formData.creditPartyId) {
+          payload.creditPartyType = formData.creditPartyType;
+          payload.creditPartyId = formData.creditPartyId;
+        }
+      } else {
+        payload.partyType = formData.partyType;
+        payload.partyId = formData.partyId;
+        payload.paymentMode = formData.paymentMode;
+      }
+
+      const response = await entityService.createManualVoucher(payload);
+      
+      // Update UI without full page refresh
+      if (onSuccess) {
+        onSuccess();
+      }
+
+      setCreatedVoucher(response);
+      setStep("SUCCESS");
     } catch (err) {
       alert("Failed: " + err.message);
     }
@@ -914,42 +1090,55 @@ function TransactionWizardModal({ onClose }) {
       <div className="bg-white rounded-2xl" style={{ width: 440, padding: 24, boxShadow: "0 10px 25px rgba(0,0,0,0.1)" }}>
         {/* Step Indicator */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: "#6B7280" }}>Step {step} of 3</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: "#6B7280" }}>
+            {step === "SUCCESS" ? "Done" : `Step ${step} of 3`}
+          </span>
           <button onClick={onClose} style={{ border: "none", backgroundColor: "transparent", cursor: "pointer", color: "#6B7280" }}><X size={20} /></button>
         </div>
 
         {/* Step 1: Select Type */}
         {step === 1 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Select Transaction Direction</h3>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Select Transaction Type</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
               <button
+                type="button"
                 onClick={() => { setTxnType("RECEIPT"); handleNext(); }}
-                style={{ padding: 20, border: "2px solid #E5E7EB", borderRadius: 12, cursor: "pointer", textAlign: "center", backgroundColor: "#F0FDF4" }}
+                style={{ padding: "16px 10px", border: "2px solid #E5E7EB", borderRadius: 12, cursor: "pointer", textAlign: "center", backgroundColor: "#F0FDF4" }}
               >
-                <ArrowDownLeft size={24} color="#166534" style={{ marginBottom: 8 }} />
-                <div style={{ fontWeight: 700, color: "#166534" }}>Money In (Receipt)</div>
+                <ArrowDownLeft size={24} color="#166534" style={{ margin: "0 auto 8px" }} />
+                <div style={{ fontWeight: 700, color: "#166534", fontSize: 12 }}>Receive Payment</div>
               </button>
               <button
+                type="button"
                 onClick={() => { setTxnType("PAYMENT"); handleNext(); }}
-                style={{ padding: 20, border: "2px solid #E5E7EB", borderRadius: 12, cursor: "pointer", textAlign: "center", backgroundColor: "#FEF2F2" }}
+                style={{ padding: "16px 10px", border: "2px solid #E5E7EB", borderRadius: 12, cursor: "pointer", textAlign: "center", backgroundColor: "#FEF2F2" }}
               >
-                <ArrowUpRight size={24} color="#991B1B" style={{ marginBottom: 8 }} />
-                <div style={{ fontWeight: 700, color: "#991B1B" }}>Money Out (Payment)</div>
+                <ArrowUpRight size={24} color="#991B1B" style={{ margin: "0 auto 8px" }} />
+                <div style={{ fontWeight: 700, color: "#991B1B", fontSize: 12 }}>Make Payment</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setTxnType("JOURNAL"); handleNext(); }}
+                style={{ padding: "16px 10px", border: "2px solid #E5E7EB", borderRadius: 12, cursor: "pointer", textAlign: "center", backgroundColor: "#F5F3FF" }}
+              >
+                <ArrowRightLeft size={24} color="#6D28D9" style={{ margin: "0 auto 8px" }} />
+                <div style={{ fontWeight: 700, color: "#6D28D9", fontSize: 12 }}>Adjustment</div>
               </button>
             </div>
           </div>
         )}
 
-        {/* Step 2: Select Party & Details */}
-        {step === 2 && (
+        {/* Step 2: Select Party & Details (For Receipt / Payment) */}
+        {step === 2 && txnType !== "JOURNAL" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Party & Value</h3>
-            
+
             <div style={{ display: "flex", gap: 8 }}>
               {["Farmer", "Vendor"].map(t => (
                 <button
                   key={t}
+                  type="button"
                   onClick={() => setFormData(f => ({ ...f, partyType: t, partyId: "" }))}
                   style={{
                     flex: 1, padding: "8px 12px", border: "1px solid #E5E7EB", borderRadius: 8, cursor: "pointer",
@@ -982,39 +1171,236 @@ function TransactionWizardModal({ onClose }) {
             />
 
             <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
-              <button onClick={handlePrev} style={{ flex: 1, padding: 10, border: "1px solid #E5E7EB", borderRadius: 8, cursor: "pointer", backgroundColor: "#fff" }}>Back</button>
-              <button onClick={handleNext} disabled={!formData.partyId || !formData.amount} style={{ flex: 1, padding: 10, border: "none", borderRadius: 8, cursor: "pointer", backgroundColor: "#0F766E", color: "#fff" }}>Next</button>
+              <button type="button" onClick={handlePrev} style={{ flex: 1, padding: 10, border: "1px solid #E5E7EB", borderRadius: 8, cursor: "pointer", backgroundColor: "#fff" }}>Back</button>
+              <button type="button" onClick={handleNext} disabled={!formData.partyId || !formData.amount} style={{ flex: 1, padding: 10, border: "none", borderRadius: 8, cursor: "pointer", backgroundColor: "#0F766E", color: "#fff" }}>Next</button>
             </div>
           </div>
         )}
 
-        {/* Step 3: Payment Mode & Narration */}
+        {/* Step 2: Adjustment Details (For Journal) */}
+        {step === 2 && txnType === "JOURNAL" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Adjustment Details</h3>
+
+            {/* Debit Account */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Debit Account</span>
+              <select
+                value={formData.debitAccountCode}
+                onChange={e => setFormData(f => ({ ...f, debitAccountCode: e.target.value }))}
+                style={{ width: "100%", padding: 8, border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13 }}
+              >
+                <option value="">Select Debit Account</option>
+                {ledgerAccountDefinitions.map(acc => (
+                  <option key={acc.accountCode} value={acc.accountCode}>
+                    {acc.accountName} ({acc.accountCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Credit Account */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Credit Account</span>
+              <select
+                value={formData.creditAccountCode}
+                onChange={e => setFormData(f => ({ ...f, creditAccountCode: e.target.value }))}
+                style={{ width: "100%", padding: 8, border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13 }}
+              >
+                <option value="">Select Credit Account</option>
+                {ledgerAccountDefinitions.map(acc => (
+                  <option key={acc.accountCode} value={acc.accountCode}>
+                    {acc.accountName} ({acc.accountCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Amount */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Amount (₹)</span>
+              <input
+                type="number"
+                placeholder="Amount (₹)"
+                value={formData.amount}
+                onChange={e => setFormData(f => ({ ...f, amount: e.target.value }))}
+                style={{ width: "100%", padding: 8, border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13, boxSizing: "border-box" }}
+              />
+            </div>
+
+            {/* Optional Debit Party */}
+            <div style={{ border: "1px solid #F3F4F6", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: "#9CA3AF" }}>DEBIT PARTY (OPTIONAL)</span>
+              <div style={{ display: "flex", gap: 6 }}>
+                {["None", "Farmer", "Vendor"].map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setFormData(f => ({ ...f, debitPartyType: t === "None" ? "" : t, debitPartyId: "" }))}
+                    style={{
+                      flex: 1, padding: "4px 8px", border: "1px solid #E5E7EB", borderRadius: 6, cursor: "pointer", fontSize: 11,
+                      backgroundColor: (t === "None" && !formData.debitPartyType) || formData.debitPartyType === t ? "#0F766E" : "#fff",
+                      color: (t === "None" && !formData.debitPartyType) || formData.debitPartyType === t ? "#fff" : "#374151"
+                    }}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              {formData.debitPartyType && (
+                <select
+                  value={formData.debitPartyId}
+                  onChange={e => setFormData(f => ({ ...f, debitPartyId: e.target.value }))}
+                  style={{ width: "100%", padding: 6, border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 12 }}
+                >
+                  <option value="">Select Party</option>
+                  {(formData.debitPartyType === "Farmer" ? farmers : vendors).map(p => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {/* Optional Credit Party */}
+            <div style={{ border: "1px solid #F3F4F6", borderRadius: 8, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: "#9CA3AF" }}>CREDIT PARTY (OPTIONAL)</span>
+              <div style={{ display: "flex", gap: 6 }}>
+                {["None", "Farmer", "Vendor"].map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setFormData(f => ({ ...f, creditPartyType: t === "None" ? "" : t, creditPartyId: "" }))}
+                    style={{
+                      flex: 1, padding: "4px 8px", border: "1px solid #E5E7EB", borderRadius: 6, cursor: "pointer", fontSize: 11,
+                      backgroundColor: (t === "None" && !formData.creditPartyType) || formData.creditPartyType === t ? "#0F766E" : "#fff",
+                      color: (t === "None" && !formData.creditPartyType) || formData.creditPartyType === t ? "#fff" : "#374151"
+                    }}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              {formData.creditPartyType && (
+                <select
+                  value={formData.creditPartyId}
+                  onChange={e => setFormData(f => ({ ...f, creditPartyId: e.target.value }))}
+                  style={{ width: "100%", padding: 6, border: "1px solid #E5E7EB", borderRadius: 6, fontSize: 12 }}
+                >
+                  <option value="">Select Party</option>
+                  {(formData.creditPartyType === "Farmer" ? farmers : vendors).map(p => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
+              <button type="button" onClick={handlePrev} style={{ flex: 1, padding: 8, border: "1px solid #E5E7EB", borderRadius: 8, cursor: "pointer", backgroundColor: "#fff", fontSize: 13 }}>Back</button>
+              <button
+                type="button"
+                onClick={handleNext}
+                disabled={!formData.debitAccountCode || !formData.creditAccountCode || !formData.amount}
+                style={{ flex: 1, padding: 8, border: "none", borderRadius: 8, cursor: "pointer", backgroundColor: "#0F766E", color: "#fff", fontSize: 13 }}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 3: Payment Mode, Remarks & Attachments */}
         {step === 3 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Review & Submit</h3>
 
-            <select
-              value={formData.paymentMode}
-              onChange={e => setFormData(f => ({ ...f, paymentMode: e.target.value }))}
-              style={{ width: "100%", padding: 10, border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13 }}
-            >
-              <option value="Cash">Cash</option>
-              <option value="UPI">UPI</option>
-              <option value="Bank">Bank Transfer</option>
-              <option value="Cheque">Cheque</option>
-            </select>
+            {txnType !== "JOURNAL" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Payment Mode</span>
+                <select
+                  value={formData.paymentMode}
+                  onChange={e => setFormData(f => ({ ...f, paymentMode: e.target.value }))}
+                  style={{ width: "100%", padding: 10, border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13 }}
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Bank">Bank Transfer</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
+            )}
 
-            <input
-              type="text"
-              placeholder="Remarks / Narration"
-              value={formData.note}
-              onChange={e => setFormData(f => ({ ...f, note: e.target.value }))}
-              style={{ width: "100%", padding: 10, border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13, boxSizing: "border-box" }}
-            />
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Remarks / Narration</span>
+              <input
+                type="text"
+                placeholder="Remarks / Narration"
+                value={formData.note}
+                onChange={e => setFormData(f => ({ ...f, note: e.target.value }))}
+                style={{ width: "100%", padding: 10, border: "1px solid #E5E7EB", borderRadius: 8, fontSize: 13, boxSizing: "border-box" }}
+              />
+            </div>
+
+            {/* Attachments input */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Attachments (Optional)</span>
+              <input
+                type="file"
+                multiple
+                onChange={e => {
+                  const files = Array.from(e.target.files || []);
+                  setAttachments(files);
+                }}
+                style={{ fontSize: 12 }}
+              />
+              {attachments.length > 0 && (
+                <div style={{ fontSize: 12, color: "#0F766E", marginTop: 4 }}>
+                  Attached: {attachments.map(f => f.name).join(", ")}
+                </div>
+              )}
+            </div>
 
             <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
-              <button onClick={handlePrev} style={{ flex: 1, padding: 10, border: "1px solid #E5E7EB", borderRadius: 8, cursor: "pointer", backgroundColor: "#fff" }}>Back</button>
-              <button onClick={handleSubmit} style={{ flex: 1, padding: 10, border: "none", borderRadius: 8, cursor: "pointer", backgroundColor: "#0F766E", color: "#fff" }}>Submit</button>
+              <button type="button" onClick={handlePrev} style={{ flex: 1, padding: 10, border: "1px solid #E5E7EB", borderRadius: 8, cursor: "pointer", backgroundColor: "#fff" }}>Back</button>
+              <button type="button" onClick={handleSubmit} style={{ flex: 1, padding: 10, border: "none", borderRadius: 8, cursor: "pointer", backgroundColor: "#0F766E", color: "#fff" }}>Submit</button>
+            </div>
+          </div>
+        )}
+
+        {/* Step SUCCESS: Transaction Created */}
+        {step === "SUCCESS" && createdVoucher && (
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16, textAlign: "center", padding: "10px 0" }}>
+            <div style={{ width: 56, height: 56, borderRadius: "50%", backgroundColor: "#DCFCE7", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <CheckCircle2 size={36} color="#166534" />
+            </div>
+            <div>
+              <h3 style={{ fontSize: 18, fontWeight: 700, margin: "0 0 4px 0", color: "#111827" }}>Transaction Posted!</h3>
+              <p style={{ fontSize: 13, color: "#6B7280", margin: 0 }}>Voucher Number: <b>{createdVoucher.voucherNumber}</b></p>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%", marginTop: 10 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  window.open(`/voucher/${createdVoucher.id}/print`, "_blank");
+                }}
+                style={{
+                  width: "100%", padding: "12px 14px", border: "1px solid #E5E7EB", borderRadius: 10, backgroundColor: "#fff",
+                  color: "#374151", fontSize: 13, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6
+                }}
+              >
+                <FileText size={15} /> Print/View Digital Receipt
+              </button>
+
+              <button
+                type="button"
+                onClick={onClose}
+                style={{
+                  width: "100%", padding: "12px 14px", border: "none", borderRadius: 10, backgroundColor: "#0F766E",
+                  color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer"
+                }}
+              >
+                Done
+              </button>
             </div>
           </div>
         )}
@@ -1055,16 +1441,16 @@ function RegisterTab({ vouchers, loading, filterUsers, onRefetch }) {
     if (!vouchers) return [];
     let list = [...vouchers];
     if (filters.voucherType) list = list.filter(v => v.voucherType === filters.voucherType);
-    if (filters.status)      list = list.filter(v => v.status === filters.status);
-    if (filters.userId)      list = list.filter(v => v.createdByUserId === filters.userId);
-    if (filters.from)        list = list.filter(v => v.voucherDate >= filters.from);
-    if (filters.to)          list = list.filter(v => v.voucherDate <= filters.to);
+    if (filters.status) list = list.filter(v => v.status === filters.status);
+    if (filters.userId) list = list.filter(v => v.createdByUserId === filters.userId);
+    if (filters.from) list = list.filter(v => v.voucherDate >= filters.from);
+    if (filters.to) list = list.filter(v => v.voucherDate <= filters.to);
     if (filters.search) {
       const q = filters.search.toLowerCase();
       list = list.filter(v => [
         v.voucherNumber, v.narration, v.createdByName,
-        ...(v.parties||[]).map(p => p.name + " " + (p.code||"")),
-        ...(v.lots||[]).map(l => l.amadNumber + " " + (l.commodity||"")),
+        ...(v.parties || []).map(p => p.name + " " + (p.code || "")),
+        ...(v.lots || []).map(l => l.amadNumber + " " + (l.commodity || "")),
       ].join(" ").toLowerCase().includes(q));
     }
     return list;
@@ -1079,7 +1465,7 @@ function RegisterTab({ vouchers, loading, filterUsers, onRefetch }) {
       const d = new Date(v.voucherDate);
       const todayStr = new Date().toDateString();
       const yesterdayStr = new Date(Date.now() - 24 * 60 * 60 * 1000).toDateString();
-      
+
       let key = d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
       if (d.toDateString() === todayStr) key = "TODAY";
       else if (d.toDateString() === yesterdayStr) key = "YESTERDAY";
@@ -1255,7 +1641,7 @@ function RegisterTab({ vouchers, loading, filterUsers, onRefetch }) {
                               {isIncoming ? "+" : "-"}{fmt(v.totalAmount)}
                             </span>
                           </div>
-                          
+
                           {/* Body description / commodity / mode */}
                           <div style={{ fontSize: 12, color: "#6B7280", marginTop: 4, textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                             {v.narration || "No remarks"}
@@ -1306,8 +1692,7 @@ function RegisterTab({ vouchers, loading, filterUsers, onRefetch }) {
                         </button>
                         <button
                           onClick={() => {
-                            setSelectedTxn(v);
-                            setTimeout(() => { window.print(); }, 150);
+                            window.open(`/voucher/${v.id}/print`, "_blank");
                           }}
                           style={{ border: "none", backgroundColor: "transparent", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, color: "#4B5563", fontWeight: 600 }}
                         >
@@ -1315,8 +1700,8 @@ function RegisterTab({ vouchers, loading, filterUsers, onRefetch }) {
                         </button>
                         <button
                           onClick={() => {
-                            navigator.clipboard.writeText(window.location.origin + "/voucher/" + v.id);
-                            alert("Transaction shareable link copied to clipboard!");
+                            navigator.clipboard.writeText(window.location.origin + "/voucher/" + v.id + "/print");
+                            alert("Voucher receipt link copied to clipboard!");
                           }}
                           style={{ border: "none", backgroundColor: "transparent", cursor: "pointer", display: "flex", alignItems: "center", gap: 4, color: "#4B5563", fontWeight: 600 }}
                         >
@@ -1475,7 +1860,7 @@ function EntryTab({ farmers, vendors, lots, onSuccess }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {/* Type selector */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm" style={{ padding: "20px 22px" }}>
-        <div style={{ fontWeight: 700, fontSize: 14, color: "#374151", marginBottom: 14 }}>Select Voucher Type</div>
+        <div style={{ fontWeight: 700, fontSize: 14, color: "#374151", marginBottom: 14 }}>Select Transaction Type</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
           {ENTRY_TYPES.map(type => {
             const active = entryType === type.id;
@@ -1522,7 +1907,7 @@ function EntryTab({ farmers, vendors, lots, onSuccess }) {
           )}
 
           <FormGroup>
-            <FormField label="Voucher Date" required>
+            <FormField label="Transaction Date" required>
               <UiTextInput type="date" value={form.voucherDate} onChange={set("voucherDate")} />
             </FormField>
             <FormField label="Amount (₹)" required error={errors.amount}>
@@ -1651,7 +2036,7 @@ function EntryTab({ farmers, vendors, lots, onSuccess }) {
               ))}
             </div>
             <div style={{ marginTop: 16, padding: "10px 12px", backgroundColor: "#F9FAFB", borderRadius: 8, fontSize: 11, color: "#6B7280" }}>
-              Every voucher is double-entry: total debits always equal total credits.
+              Every transaction is double-entry: total debits always equal total credits.
             </div>
           </div>
         </div>
@@ -1660,7 +2045,7 @@ function EntryTab({ farmers, vendors, lots, onSuccess }) {
       <StickyActionBar>
         <Button type="submit" disabled={saving} onClick={handleSubmit}>
           <PlusCircle size={15} />
-          {saving ? "Creating…" : `Create ${selectedType?.label} Voucher`}
+          {saving ? "Creating…" : `Create ${selectedType?.label} Transaction`}
         </Button>
       </StickyActionBar>
     </div>
@@ -1752,7 +2137,7 @@ export default function Voucher() {
 
   const { data: farmersData } = useFetch(() => entityService.getFarmers(), []);
   const { data: vendorsData } = useFetch(() => entityService.getVendors(), []);
-  const { data: lotsData }    = useFetch(() => entityService.getAmadLots(), []);
+  const { data: lotsData } = useFetch(() => entityService.getAmadLots(), []);
 
   const vouchers = voucherData?.vouchers || [];
   const filterUsers = voucherData?.filters?.users || [];
@@ -1760,12 +2145,15 @@ export default function Voucher() {
   const vendors = vendorsData?.vendors || vendorsData || [];
   const lots = lotsData?.lots || lotsData || [];
 
-  const handleEntrySuccess = useCallback(() => refetchVouchers(), [refetchVouchers]);
+  const handleEntrySuccess = useCallback(() => {
+    refetchVouchers();
+    setActiveTab("register");
+  }, [refetchVouchers]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <PageHero
-        title="Voucher Workspace"
+        title="Transaction Workspace"
         description="Complete financial records — storage rent, dispatch billing, vendor receipts, farmer payments and manual adjustments."
         badge="Finance"
         badgeIcon={Receipt}
@@ -1828,7 +2216,10 @@ export default function Voucher() {
 
       {/* New Transaction Step Wizard Modal overlay */}
       {showEntryWizard && (
-        <TransactionWizardModal onClose={() => setShowEntryWizard(false)} />
+        <TransactionWizardModal
+          onClose={() => setShowEntryWizard(false)}
+          onSuccess={handleEntrySuccess}
+        />
       )}
     </div>
   );

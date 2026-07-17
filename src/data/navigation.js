@@ -6,7 +6,7 @@ export const coldStorageSidebarMenuItems = [
   { id: "inventory", label: "Inventory", icon: "warehouse", path: "/inventory", roles: ["admin", "manager", "operator"] },
   { id: "sauda", label: "Sauda", icon: "indian-rupee", path: "/sauda", roles: ["admin", "manager", "operator", "accountant"] },
   { id: "dispatch", label: "Nikasi", icon: "truck", path: "/dispatch", roles: ["admin", "manager", "operator"] },
-  { id: "voucher", label: "Voucher", icon: "receipt", path: "/voucher", roles: ["admin", "manager", "accountant"] },
+  { id: "voucher", label: "Transactions", icon: "receipt", path: "/voucher", roles: ["admin", "manager", "accountant"] },
   { id: "reports", label: "Reports", icon: "bar-chart-3", path: "/reports", roles: ["admin", "manager", "accountant"] },
   { id: "settings", label: "Settings", icon: "settings", path: "/settings", roles: ["admin", "manager"] },
 ];

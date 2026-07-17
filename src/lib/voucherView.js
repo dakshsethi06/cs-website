@@ -64,6 +64,7 @@ export async function loadVoucherReferenceMaps({ vouchers = [], lines = [], extr
             farmerId: true,
             room: { select: { name: true } },
             rack: { select: { code: true } },
+            packets: true,
           },
         })
       : [],
@@ -119,6 +120,7 @@ function buildLotPayload(line, maps) {
     variety: lot.kism || "-",
     room: lot.room?.name || "-",
     rack: lot.rack?.code || lot.manualRackCode || "-",
+    packets: lot.packets || 0,
   };
 }
 
