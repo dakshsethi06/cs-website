@@ -1,0 +1,15 @@
+$kind: http-request
+description: Fetch the CSRF token from NextAuth. This token is required to authenticate subsequent POST/PUT/DELETE credential requests.
+url: "{{base_url}}/api/auth/csrf"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      const jsonData = pm.response.json();
+      pm.collectionVariables.set("csrf_token", jsonData.csrfToken);
+
+      pm.test("CSRF Token Extracted", function () {
+          pm.expect(jsonData.csrfToken).to.be.a('string');
+      });
+    language: text/javascript
+order: 1000

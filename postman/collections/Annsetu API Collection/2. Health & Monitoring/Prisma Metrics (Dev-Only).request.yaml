@@ -1,0 +1,5 @@
+$kind: http-request
+description: Retrieve Prisma query count and database latency metrics (available in non-production environments).
+url: "{{base_url}}/api/health/prisma-metrics"
+method: GET
+order: 2000

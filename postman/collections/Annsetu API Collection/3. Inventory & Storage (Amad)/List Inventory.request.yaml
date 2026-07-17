@@ -1,0 +1,8 @@
+$kind: http-request
+description: Get current inventory list with support for pagination.
+url: "{{base_url}}/api/inventory?page=1&limit=5"
+method: GET
+queryParams:
+  page: "1"
+  limit: "5"
+order: 1000

@@ -1,0 +1,13 @@
+{
+  "id": "cd712eba-ea96-41a8-a555-adbd20418fb9",
+  "version": 1,
+  "name": "New Mock",
+  "protocol": "http",
+  "port": 4500,
+  "mockSrc": "./mock-1.js",
+  "autoRestartOnChange": true,
+  "logging": {
+    "level": "verbose",
+    "showBody": true
+  }
+}

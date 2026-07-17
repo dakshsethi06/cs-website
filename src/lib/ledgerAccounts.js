@@ -1,0 +1,103 @@
+export const LEDGER_ACCOUNT_CODES = {
+  CASH: "CASH",
+  BANK: "BANK",
+  FARMER_RECEIVABLE: "FARMER_RECEIVABLE",
+  FARMER_PAYABLE: "FARMER_PAYABLE",
+  VENDOR_RECEIVABLE: "VENDOR_RECEIVABLE",
+  VENDOR_PAYABLE: "VENDOR_PAYABLE",
+  STORAGE_RENT_INCOME: "STORAGE_RENT_INCOME",
+  BARDANA_STOCK: "BARDANA_STOCK",
+  BARDANA_RECOVERY: "BARDANA_RECOVERY",
+  BARDANA_ADJUSTMENT: "BARDANA_ADJUSTMENT",
+  CONTRACTOR_PAYABLE: "CONTRACTOR_PAYABLE",
+  ADVANCE_FROM_VENDOR: "ADVANCE_FROM_VENDOR",
+  LOAN_RECEIVABLE: "LOAN_RECEIVABLE",
+  SUSPENSE: "SUSPENSE",
+};
+
+export const ledgerAccountDefinitions = [
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.CASH,
+    accountName: "Cash In Hand",
+    accountGroup: "Cash & Bank",
+    nature: "ASSET",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.BANK,
+    accountName: "Bank Account",
+    accountGroup: "Cash & Bank",
+    nature: "ASSET",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.FARMER_RECEIVABLE,
+    accountName: "Farmer Receivable",
+    accountGroup: "Party Ledger",
+    nature: "ASSET",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.FARMER_PAYABLE,
+    accountName: "Farmer Payable",
+    accountGroup: "Party Ledger",
+    nature: "LIABILITY",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.VENDOR_RECEIVABLE,
+    accountName: "Vendor Receivable",
+    accountGroup: "Party Ledger",
+    nature: "ASSET",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.VENDOR_PAYABLE,
+    accountName: "Vendor Payable",
+    accountGroup: "Party Ledger",
+    nature: "LIABILITY",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.STORAGE_RENT_INCOME,
+    accountName: "Storage Rent Income",
+    accountGroup: "Revenue",
+    nature: "INCOME",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.BARDANA_STOCK,
+    accountName: "Bardana Stock",
+    accountGroup: "Inventory",
+    nature: "ASSET",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.BARDANA_RECOVERY,
+    accountName: "Bardana Recovery",
+    accountGroup: "Revenue",
+    nature: "INCOME",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.BARDANA_ADJUSTMENT,
+    accountName: "Bardana Adjustment",
+    accountGroup: "Stock Adjustment",
+    nature: "EXPENSE",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.CONTRACTOR_PAYABLE,
+    accountName: "Contractor Payable",
+    accountGroup: "Party Ledger",
+    nature: "LIABILITY",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.ADVANCE_FROM_VENDOR,
+    accountName: "Advance From Vendor",
+    accountGroup: "Advance",
+    nature: "LIABILITY",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.LOAN_RECEIVABLE,
+    accountName: "Loan Receivable",
+    accountGroup: "Loans & Advances",
+    nature: "ASSET",
+  },
+  {
+    accountCode: LEDGER_ACCOUNT_CODES.SUSPENSE,
+    accountName: "Suspense Account",
+    accountGroup: "Adjustment",
+    nature: "MEMO",
+  },
+];

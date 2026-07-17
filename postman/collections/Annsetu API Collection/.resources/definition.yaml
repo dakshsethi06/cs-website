@@ -1,0 +1,7 @@
+$kind: collection
+description: A collection of API endpoints for Annsetu Cold Storage Dashboard. It includes automated authentication handling for NextAuth cookie-based sessions.
+variables:
+  base_url: http://localhost:3000
+  auth_identifier: company-admin@annsetu.local
+  auth_password: admin123
+  csrf_token: ""

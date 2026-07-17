@@ -1,0 +1,8 @@
+$kind: http-request
+description: Get list of farmers.
+url: "{{base_url}}/api/farmers?page=1&limit=5"
+method: GET
+queryParams:
+  page: "1"
+  limit: "5"
+order: 1000

@@ -1,0 +1,112 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+@import "tailwindcss";
+
+/* Prevent scroll from changing number input values */
+input[type=number] {
+  -moz-appearance: textfield;
+}
+
+:root {
+  --shell-sidebar-expanded: 220px;
+  --shell-sidebar-collapsed: 92px;
+  --shell-content-max: 1480px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --shadow-soft: 0 18px 40px rgba(15, 23, 42, 0.06);
+  --focus-ring: 0 0 0 4px rgba(45, 90, 39, 0.14);
+}
+
+@theme {
+  --color-primary: #2D5A27;
+  --color-primary-dark: #1E3D1A;
+  --color-primary-light: #3A7233;
+  --color-sidebar: #2D3B2D;
+  --color-sidebar-hover: #3A4D3A;
+  --color-sidebar-active: #4A6B4A;
+  --color-accent-green: #4CAF50;
+  --color-accent-yellow: #FFC107;
+  --color-accent-red: #F44336;
+  --color-accent-orange: #FF9800;
+  --color-bg: #F0F2F5;
+  --color-card: #FFFFFF;
+  --color-text-primary: #1A1A2E;
+  --color-text-secondary: #6B7280;
+  --color-border: #E5E7EB;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
+  min-height: 100vh;
+}
+
+button,
+input,
+textarea,
+select,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-focus-ring:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.page-shell {
+  width: min(100%, var(--shell-content-max));
+  margin-inline: auto;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a1a1a1;
+}
+
+/* Login page animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeInUp {
+  animation: fadeInUp 0.5s ease-out both;
+}
+.animate-fadeInUp-delay {
+  animation: fadeInUp 0.5s ease-out 0.1s both;
+}
+
+/* Hide number input spin buttons */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type=number] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

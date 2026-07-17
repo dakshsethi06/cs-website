@@ -1,0 +1,5 @@
+$kind: http-request
+description: Get revenue, occupancy, and business statistics reports.
+url: "{{base_url}}/api/reports"
+method: GET
+order: 2000

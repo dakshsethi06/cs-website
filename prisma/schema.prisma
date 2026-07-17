@@ -1,0 +1,990 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  COMPANY_ADMIN
+  ADMIN
+  MANAGER
+  ACCOUNTANT
+  OPERATOR
+  STAFF
+}
+
+enum ColdStorageStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DEACTIVATED
+}
+
+enum VerificationPurpose {
+  LOGIN
+  REGISTRATION
+  PASSWORD_RESET
+  FARMER_MOBILE_VERIFICATION
+  NIKASI_APPROVAL
+  SAUDA_APPROVAL
+  BARDANA_APPROVAL
+}
+
+enum VerificationChannel {
+  SMS
+  EMAIL
+}
+
+enum NotificationChannel {
+  SMS
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum BalanceType {
+  DEBIT
+  CREDIT
+}
+
+enum LotStatus {
+  STORED
+  PARTIALLY_DISPATCHED
+  DISPATCHED
+  CANCELLED
+}
+
+enum InventoryMovementType {
+  IN
+  OUT
+  TRANSFER
+  ADJUSTMENT
+}
+
+enum DispatchStatus {
+  CREATED
+  DISPATCHED
+  CANCELLED
+}
+
+enum NikasiMode {
+  SALE_DISPATCH
+  FARMER_WITHDRAWAL
+}
+
+enum BardanaDirection {
+  INWARD
+  OUTWARD
+  RETURN
+  PURCHASE
+}
+
+enum BillingChargeType {
+  RENT
+  LOADING
+  UNLOADING
+  BARDANA
+  COMMISSION
+  TRANSPORT
+  OTHER
+}
+
+enum AdvanceSettledIn {
+  FARMER
+  COLD_STORAGE
+}
+
+enum LedgerStatus {
+  PENDING
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum PaymentDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum SaudaSettlementStatus {
+  PENDING
+  PARTIAL
+  READY_FOR_TRANSFER
+  CLOSED
+  CANCELLED
+}
+
+enum SaudaEntryStatus {
+  OPEN
+  PARTIAL
+  SETTLED
+  CLOSED
+  CANCELLED
+}
+
+enum BardanaEntryStatus {
+  OPEN
+  PENDING
+  PARTIAL
+  COMPLETED
+}
+
+enum VoucherType {
+  AMAD_RENT
+  AMAD_LOADING
+  NIKASI_BILL
+  NIKASI_CASH
+  NIKASI_UNLOADING
+  BARDANA_ISSUE
+  BARDANA_PURCHASE
+  BARDANA_RETURN
+  BARDANA_TRANSFER
+  SAUDA_ADVANCE
+  RECEIPT
+  PAYMENT
+  CONTRA
+  JOURNAL
+}
+
+enum SourceModule {
+  AMAD
+  NIKASI
+  BARDANA
+  SAUDA
+  RECEIPT
+  PAYMENT
+  CONTRA
+  JOURNAL
+  MANUAL
+}
+
+enum LedgerAccountNature {
+  ASSET
+  LIABILITY
+  INCOME
+  EXPENSE
+  EQUITY
+  MEMO
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id                   String                  @id @default(cuid())
+  name                 String
+  email                String                  @unique
+  phone                String?                 @unique
+  passwordHash         String
+  role                 UserRole                @default(OPERATOR)
+  active               Boolean                 @default(true)
+  sessionVersion       Int                     @default(0)
+  lastLogin            DateTime?
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+  // Multi-tenancy: nullable because COMPANY_ADMIN users don't belong to any tenant
+  coldStorageId        String?
+  coldStorage          ColdStorageOnboarding?  @relation("ColdStorageUsers", fields: [coldStorageId], references: [id], onDelete: SetNull)
+  reviewedColdStorages ColdStorageOnboarding[] @relation("ColdStorageReviewer")
+  supportRequests      SupportRequest[]
+  appNotifications     AppNotification[]
+
+  @@index([coldStorageId])
+}
+
+model Employee {
+  id            String                @id @default(cuid())
+  employeeId    String
+  fullName      String
+  phoneNumber   String
+  aadhaarNumber String?
+  address       String
+  position      String
+  joiningDate   DateTime
+  monthlySalary Float
+  status        EmployeeStatus        @default(ACTIVE)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId String
+  coldStorage   ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+
+  @@unique([coldStorageId, employeeId])
+  @@index([coldStorageId])
+}
+
+model ColdStorageOnboarding {
+  id            String            @id @default(cuid())
+  storageCode   String            @unique
+  legalName     String
+  displayName   String
+  contactPerson String
+  phone         String
+  email         String
+  city          String
+  district      String?
+  state         String
+  address       String
+  capacityQtl   Float
+  roomCount     Int
+  licenseNumber String?
+  gstNumber     String?
+  status        ColdStorageStatus @default(PENDING)
+  reviewNotes   String?
+  requestedAt   DateTime          @default(now())
+  reviewedAt    DateTime?
+  approvedAt    DateTime?
+  reviewerId    String?
+  reviewer      User?             @relation("ColdStorageReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  consentGiven  Boolean           @default(false)
+  consentDate   DateTime?
+  consentPurpose String?
+  consentVersion String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  // Back-relations for multi-tenancy
+  users              User[]              @relation("ColdStorageUsers")
+  employees          Employee[]
+  farmers            Farmer[]
+  vendors            Vendor[]
+  rooms              Room[]
+  amadLots           AmadLot[]
+  saudaEntries       SaudaEntry[]
+  nikasiTransactions NikasiTransaction[]
+  billingEntries     BillingEntry[]
+  payments           Payment[]
+  vouchers           Voucher[]
+  bardanaEntries     BardanaEntry[]
+  ledgerAccounts     LedgerAccount[]
+  inventoryLedgers   InventoryLedger[]
+  facilitySetting    FacilitySetting?
+  billingSetting     BillingSetting?
+  alertSetting       AlertSetting?
+  appNotifications   AppNotification[]
+}
+
+model Farmer {
+  id                  String                @id @default(cuid())
+  accountNumber       String
+  name                String
+  gender              String?
+  fatherName          String?
+  phone               String?
+  altPhone            String?
+  aadhaarNumber       String?
+  panNumber           String?
+  village             String?
+  tehsil              String?
+  district            String?
+  state               String?
+  pinCode             String?
+  address             String?
+  totalLandAcres      Float?
+  farmerCategory      String?
+  primaryCrop         String?
+  estimatedQuantityMt Float?
+  isLocalFarmer       Boolean               @default(true)
+  openingBalance      Float                 @default(0)
+  balanceType         BalanceType?
+  creditLimit         Float                 @default(0)
+  interestRate        Float                 @default(0)
+  paymentDueDays      Int?
+  autoSmsReminder     Boolean               @default(false)
+  notes               String?
+  joinDate            DateTime              @default(now())
+  active              Boolean               @default(true)
+  consentGiven        Boolean               @default(false)
+  consentDate         DateTime?
+  consentPurpose      String?
+  consentVersion      String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId       String
+  coldStorage         ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  amadLots            AmadLot[]
+  nikasiTransactions  NikasiTransaction[]
+  saudaEntries        SaudaEntry[]
+  bardanaEntries      BardanaEntry[]
+  billingEntries      BillingEntry[]
+  payments            Payment[]
+  bankAccounts        FarmerBankAccount[]
+
+  @@unique([coldStorageId, accountNumber])
+  @@unique([coldStorageId, phone])
+  @@index([coldStorageId])
+}
+
+model Vendor {
+  id                     String                @id @default(cuid())
+  vendorCode             String
+  name                   String
+  gender                 String?
+  contactPerson          String?
+  phone                  String?
+  email                  String?
+  altPhone               String?
+  gstNumber              String?
+  panNumber              String?
+  city                   String?
+  district               String?
+  state                  String?
+  pinCode                String?
+  address                String?
+  vendorType             String?
+  vendorSubtype          String?
+  contractorService      String?
+  serviceChargePerPacket Float?                @default(0)
+  primaryCommodity       String?
+  creditLimit            Float                 @default(0)
+  paymentTerms           String?
+  notes                  String?
+  active                 Boolean               @default(true)
+  consentGiven           Boolean               @default(false)
+  consentDate            DateTime?
+  consentPurpose         String?
+  consentVersion         String?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId          String
+  coldStorage            ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  nikasiTransactions     NikasiTransaction[]
+  saudaEntries           SaudaEntry[]
+  bardanaEntries         BardanaEntry[]
+  billingEntries         BillingEntry[]
+  payments               Payment[]
+  bankAccounts           VendorBankAccount[]
+  loadingAmadLots        AmadLot[]             @relation("LoadingContractor")
+  unloadingNikasi        NikasiTransaction[]   @relation("UnloadingContractor")
+
+  @@unique([coldStorageId, vendorCode])
+  @@unique([coldStorageId, phone])
+  @@index([coldStorageId])
+}
+
+model FarmerBankAccount {
+  id            String   @id @default(cuid())
+  farmerId      String
+  bankName      String?
+  branch        String?
+  accountNumber String?
+  ifsc          String?
+  upi           String?
+  isPrimary     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  farmer        Farmer   @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+}
+
+model VendorBankAccount {
+  id            String   @id @default(cuid())
+  vendorId      String
+  bankName      String?
+  branch        String?
+  accountNumber String?
+  ifsc          String?
+  upi           String?
+  isPrimary     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  vendor        Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+}
+
+model Room {
+  id              String                @id @default(cuid())
+  code            String
+  name            String
+  floor           String?
+  capacityPackets Int
+  currentPackets  Int                   @default(0)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId   String
+  coldStorage     ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  racks           Rack[]
+  amadLots        AmadLot[]
+  inventoryLogs   InventoryLedger[]
+
+  @@unique([coldStorageId, code])
+  @@index([coldStorageId])
+}
+
+model Rack {
+  id              String            @id @default(cuid())
+  roomId          String
+  code            String
+  capacityPackets Int
+  currentPackets  Int               @default(0)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  room            Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  amadLots        AmadLot[]
+  inventoryLogs   InventoryLedger[]
+
+  @@unique([roomId, code])
+}
+
+model AmadLot {
+  id                  String                @id @default(cuid())
+  amadNumber          String
+  marka               String
+  farmerId            String
+  roomId              String
+  rackId              String?
+  manualRackCode      String?
+  loadingContractorId String?
+  commodity           String
+  kism                String?
+  source              String?
+  grading             String?
+  packets             Int
+  weightQtl           Float
+  bardanaType         String?
+  vehicleNumber       String?
+  goodsCondition      String?
+  remarkEnglish       String?
+  remarkHindi         String?
+  loadingChargeAmount Float                 @default(0)
+  status              LotStatus             @default(STORED)
+  amadDate            DateTime              @default(now())
+  createdByUserId     String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId       String
+  coldStorage         ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  farmer              Farmer                @relation(fields: [farmerId], references: [id], onDelete: Restrict)
+  room                Room                  @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  rack                Rack?                 @relation(fields: [rackId], references: [id], onDelete: SetNull)
+  loadingContractor   Vendor?               @relation("LoadingContractor", fields: [loadingContractorId], references: [id], onDelete: SetNull)
+  dispatchItems       NikasiTransaction[]
+  saudaEntries        SaudaEntry[]
+  inventoryLogs       InventoryLedger[]
+  bardanaEntries      BardanaEntry[]
+  billingEntries      BillingEntry[]
+  voucherLines        VoucherLine[]
+  appNotifications    AppNotification[]
+  availablePackets Int @default(0)
+  availableWeightQtl Float @default(0)
+  @@unique([coldStorageId, amadNumber])
+  @@unique([coldStorageId, marka])
+  @@index([coldStorageId])
+  @@index([coldStorageId, status])
+  @@index([coldStorageId, farmerId])
+  @@index([coldStorageId, commodity])
+  @@index([amadDate])
+}
+
+model SaudaEntry {
+  id                String                @id @default(cuid())
+  saudaNumber       String
+  lotId             String
+  farmerId          String
+  vendorId          String
+  commodity         String
+  variety           String?
+  packets           Int
+  weightQtl         Float
+  ratePerQtl        Float
+  grossAmount       Float
+  advanceAmount     Float                 @default(0)
+  advanceSettledIn  AdvanceSettledIn      @default(FARMER)
+  dueAmount         Float
+  dispatchedPackets Int                   @default(0)
+  paymentDueDays    Int?
+  paymentDueDate    DateTime?
+  destination       String?
+  status            SaudaEntryStatus                @default(OPEN)
+  settlementStatus  SaudaSettlementStatus @default(PENDING)
+  noteEnglish       String?
+  noteHindi         String?
+  cancelLockedAt    DateTime?
+  closedAt          DateTime?
+  createdByUserId   String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId     String
+  coldStorage       ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  lot               AmadLot               @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  farmer            Farmer                @relation(fields: [farmerId], references: [id], onDelete: Restrict)
+  vendor            Vendor                @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  settlements       SaudaSettlement[]
+  payments          Payment[] 
+  audits            SaudaAudit[]
+
+  @@unique([coldStorageId, saudaNumber])
+  @@index([coldStorageId])
+  @@index([coldStorageId, createdAt])
+  @@index([coldStorageId, settlementStatus])
+  @@index([coldStorageId, farmerId])
+  @@index([coldStorageId, vendorId])
+  @@index([coldStorageId, lotId])
+}
+
+model NikasiTransaction {
+  id                    String                @id @default(cuid())
+  nikasiNumber          String
+  lotId                 String
+  farmerId              String
+  vendorId              String?
+  unloadingContractorId String?
+  dispatchType          String
+  dispatchTo            String
+  packetsDispatched     Int
+  weightQtl             Float
+  dispatchMode          NikasiMode            @default(SALE_DISPATCH)
+  storageRentAmount     Float                 @default(0)
+  bardanaAddedAmount    Float                 @default(0)
+  totalBillAmount       Float                 @default(0)
+  paymentMode           String?
+  paidAmount            Float                 @default(0)
+  balanceDueAmount      Float                 @default(0)
+  unloadingChargeAmount Float                 @default(0)
+  vehicleNumber         String?
+  driverName            String?
+  remarkEnglish         String?
+  remarkHindi           String?
+  status                DispatchStatus        @default(CREATED)
+  createdByUserId       String?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId         String
+  coldStorage           ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  lot                   AmadLot               @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  farmer                Farmer                @relation(fields: [farmerId], references: [id], onDelete: Restrict)
+  vendor                Vendor?               @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  unloadingContractor   Vendor?               @relation("UnloadingContractor", fields: [unloadingContractorId], references: [id], onDelete: SetNull)
+  billingEntries        BillingEntry[]
+
+  @@unique([coldStorageId, nikasiNumber])
+  @@index([coldStorageId])
+  @@index([coldStorageId, createdAt])
+  @@index([coldStorageId, status])
+  @@index([coldStorageId, lotId])
+}
+
+model InventoryLedger {
+  id              String                @id @default(cuid())
+  lotId           String
+  roomId          String?
+  rackId          String?
+  movementType    InventoryMovementType
+  packetsChange   Int
+  weightChangeQtl Float
+  referenceType   String
+  referenceId     String
+  note            String?
+  createdAt       DateTime              @default(now())
+  
+  // Multi-tenancy
+  coldStorageId   String
+  coldStorage     ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  lot             AmadLot               @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  room            Room?                 @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  rack            Rack?                 @relation(fields: [rackId], references: [id], onDelete: SetNull)
+  @@index([lotId, createdAt])
+  @@index([coldStorageId])
+  @@index([lotId])
+  @@index([referenceType, referenceId])
+}
+
+model BardanaEntry {
+  id              String                @id @default(cuid())
+  parchiNumber    String                
+  voucherId       String?
+  lotId           String?
+  farmerId        String?
+  vendorId        String?
+  contactNumber   String?
+  marfat          String?
+  nikasiId        String?
+  itemType        String
+  quantity        Int
+  rate            Float
+  amount          Float
+  direction       BardanaDirection
+  paymentType     String?
+  paymentMethod   String?
+  paidAmount      Float                 @default(0)
+  balanceAmount   Float                 @default(0)
+  status          BardanaEntryStatus                @default(OPEN)
+  note            String?
+  createdByUserId String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId   String
+  coldStorage     ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  lot             AmadLot?              @relation(fields: [lotId], references: [id], onDelete: SetNull)
+  farmer          Farmer?               @relation(fields: [farmerId], references: [id], onDelete: SetNull)
+  vendor          Vendor?               @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+
+  @@unique([coldStorageId, parchiNumber]) 
+  @@index([coldStorageId])
+  @@index([coldStorageId, createdAt])
+  @@index([coldStorageId, farmerId])
+  @@index([coldStorageId, lotId])
+}
+
+model BillingEntry {
+  id              String                @id @default(cuid())
+  invoiceNumber   String?
+  farmerId        String?
+  vendorId        String?
+  lotId           String?
+  nikasiId        String?
+  chargeType      BillingChargeType
+  description     String
+  periodLabel     String?
+  amount          Float
+  paidAmount      Float                 @default(0)
+  status          LedgerStatus          @default(PENDING)
+  dueDate         DateTime?
+  createdByUserId String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId   String
+  coldStorage     ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  farmer          Farmer?               @relation(fields: [farmerId], references: [id], onDelete: SetNull)
+  vendor          Vendor?               @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  lot             AmadLot?              @relation(fields: [lotId], references: [id], onDelete: SetNull)
+  nikasi          NikasiTransaction?    @relation(fields: [nikasiId], references: [id], onDelete: SetNull)
+  payments        Payment[] 
+
+  @@unique([coldStorageId, invoiceNumber])
+  @@index([coldStorageId])
+  @@index([coldStorageId, status])
+  @@index([coldStorageId, chargeType])
+  @@index([coldStorageId, lotId])
+  @@index([coldStorageId, nikasiId])
+}
+
+model Payment {
+  id              String                @id @default(cuid())
+  farmerId        String?
+  vendorId        String?
+  direction       PaymentDirection
+  status          PaymentStatus         @default(PENDING)
+  amount          Float
+  paymentMode     String
+  reference       String?
+  note            String?
+  createdByUserId String?
+  createdAt       DateTime              @default(now())
+  saudaEntryId    String?
+  billingId       String?
+  // Multi-tenancy
+  coldStorageId   String
+  coldStorage     ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  farmer          Farmer?               @relation(fields: [farmerId], references: [id], onDelete: SetNull)
+  vendor          Vendor?               @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  saudaEntry      SaudaEntry?           @relation(fields: [saudaEntryId], references: [id], onDelete: SetNull)
+  billingEntry    BillingEntry?         @relation(fields: [billingId], references: [id], onDelete: SetNull)
+  audits          PaymentAudit[]
+
+  @@index([coldStorageId])
+  @@index([coldStorageId, direction])
+  @@index([coldStorageId, farmerId])
+  @@index([coldStorageId, vendorId])
+}
+
+model SaudaSettlement {
+  id                           String                @id @default(cuid())
+  saudaEntryId                 String
+  coldStorageId                String
+  vendorAmountReceived         Float                 @default(0)
+  rentDeducted                 Float                 @default(0)
+  bardanaDeducted              Float                 @default(0)
+  loanDeducted                 Float                 @default(0)
+  netAmountTransferredToFarmer Float                 @default(0)
+  transferPaymentMode          String?
+  settlementStatus             SaudaSettlementStatus @default(PENDING)
+  settledAt                    DateTime?
+  createdByUserId              String?
+  createdAt                    DateTime              @default(now())
+  updatedAt                    DateTime              @updatedAt
+  saudaEntry                   SaudaEntry            @relation(fields: [saudaEntryId], references: [id], onDelete: Cascade)
+  @@index([coldStorageId])                           
+  @@index([coldStorageId, settlementStatus]) 
+}
+
+model PaymentAudit {
+  id         String         @id @default(cuid())
+  paymentId  String
+  action     String
+  fromStatus PaymentStatus?
+  toStatus   PaymentStatus?
+  note       String?
+  userId     String?
+  createdAt  DateTime       @default(now())
+  payment    Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+}
+
+model SaudaAudit {
+  id                   String                 @id @default(cuid())
+  saudaEntryId         String
+  action               String
+  fromStatus           String?
+  toStatus             String?
+  fromSettlementStatus SaudaSettlementStatus?
+  toSettlementStatus   SaudaSettlementStatus?
+  note                 String?
+  userId               String?
+  createdAt            DateTime               @default(now())
+  saudaEntry           SaudaEntry             @relation(fields: [saudaEntryId], references: [id], onDelete: Restrict)
+}
+
+model Voucher {
+  id               String                @id @default(cuid())
+  voucherNumber    String
+  voucherType      VoucherType
+  sourceModule     SourceModule
+  sourceId         String?
+  voucherDate      DateTime
+  narration        String?
+  totalAmount      Float                 @default(0)
+  status           LedgerStatus          @default(PENDING)
+  createdByUserId  String?
+  approvedByUserId String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId    String
+  coldStorage      ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  lines            VoucherLine[]
+  audits           VoucherAudit[]
+
+  @@unique([coldStorageId, voucherNumber])
+  @@index([coldStorageId])
+  @@index([coldStorageId, voucherType])
+  @@index([coldStorageId, voucherDate])
+  @@index([sourceModule, sourceId])
+}
+
+model VoucherLine {
+  id              String        @id @default(cuid())
+  voucherId       String
+  ledgerAccountId String
+  farmerId        String?
+  vendorId        String?
+  lotId           String?
+  debitAmount     Float         @default(0)
+  creditAmount    Float         @default(0)
+  note            String?
+  createdAt       DateTime      @default(now())
+  voucher         Voucher       @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  ledgerAccount   LedgerAccount @relation(fields: [ledgerAccountId], references: [id], onDelete: Restrict)
+  lot AmadLot?                  @relation(fields: [lotId], references: [id], onDelete: SetNull)
+
+  @@index([voucherId])
+  @@index([ledgerAccountId])
+  @@index([lotId]) 
+}
+
+model LedgerAccount {
+  id            String                @id @default(cuid())
+  accountCode   String
+  accountName   String
+  accountGroup  String
+  nature        LedgerAccountNature
+  isSystem      Boolean               @default(true)
+  active        Boolean               @default(true)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  // Multi-tenancy
+  coldStorageId String
+  coldStorage   ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  voucherLines  VoucherLine[]
+
+  @@unique([coldStorageId, accountCode])
+  @@unique([coldStorageId, accountName])
+  @@index([coldStorageId])
+}
+
+model VoucherAudit {
+  id        String   @id @default(cuid())
+  voucherId String
+  action    String
+  note      String?
+  userId    String?
+  createdAt DateTime @default(now())
+  voucher   Voucher  @relation(fields: [voucherId], references: [id], onDelete: Restrict)
+}
+
+model FacilitySetting {
+  coldStorageId          String                @id
+  coldStorage            ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  name                   String
+  owner                  String?
+  license                String?
+  panNumber              String?
+  mobileNumber           String?
+  email                  String?
+  state                  String?
+  district               String?
+  pinCode                String?
+  villageTown            String?
+  landmark               String?
+  buildingName           String?
+  location               String
+  roomCount              Int                   @default(0)
+  capacityPerRoomPackets Int                   @default(0)
+  packetWeightKg         Float                 @default(0)
+  capacityLabel          String
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+}
+
+model BillingSetting {
+  coldStorageId     String                @id
+  coldStorage       ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  rentPerPacket     Float                 @default(0)
+  storageChargeUnit String                @default("MONTH")
+  loadingCharge     Float
+  unloadingCharge   Float
+  gstRate           Float
+  lateFeeRate       Float
+  billingCycle      String                @default("MONTHLY")
+  customCycleStart  DateTime?
+  customCycleEnd    DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+}
+
+model AlertSetting {
+  coldStorageId      String                @id
+  coldStorage        ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  tempThreshold      Float
+  humidityThreshold  Float
+  powerBackupDelay   Int
+  overduePaymentDays Int
+  stockAgingAlert    Int
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+}
+
+model VerificationCode {
+  id                String              @id @default(cuid())
+  phone             String
+  purpose           VerificationPurpose
+  channel           VerificationChannel @default(SMS)
+  codeHash          String
+  verificationToken String?             @unique
+  payload           Json?
+  coldStorageId     String?
+  requesterUserId   String?
+  attempts          Int                 @default(0)
+  maxAttempts       Int                 @default(5)
+  expiresAt         DateTime
+  sentAt            DateTime?
+  verifiedAt        DateTime?
+  consumedAt        DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([phone, purpose])
+  @@index([expiresAt])
+}
+
+model NotificationLog {
+  id                String             @id @default(cuid())
+  coldStorageId     String?
+  channel           NotificationChannel @default(SMS)
+  eventType         String
+  recipientPhone    String?
+  recipientEmail    String?
+  recipientName     String?
+  subject           String?
+  message           String
+  status            NotificationStatus @default(PENDING)
+  provider          String?
+  providerMessageId String?
+  relatedModel      String?
+  relatedId         String?
+  createdByUserId   String?
+  errorMessage      String?
+  metadata          Json?
+  sentAt            DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([coldStorageId])
+  @@index([channel])
+  @@index([eventType])
+  @@index([recipientPhone])
+  @@index([recipientEmail])
+  @@index([status])
+}
+
+enum SupportRequestStatus {
+  PENDING
+  RESOLVED
+}
+
+model SupportRequest {
+  id            String               @id @default(cuid())
+  subject       String?              @default("General Query")
+  description   String
+  imageUrls     String[]             @default([])
+  voiceMemoUrl  String?
+  status        SupportRequestStatus @default(PENDING)
+  userId        String
+  coldStorageId String?
+  resolvedAt    DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@index([userId])
+  @@index([coldStorageId])
+}
+
+model AppNotification {
+  id            String                @id @default(cuid())
+  coldStorageId String
+  coldStorage   ColdStorageOnboarding @relation(fields: [coldStorageId], references: [id], onDelete: Restrict)
+  userId        String?
+  user          User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  lotId         String?
+  lot           AmadLot?              @relation(fields: [lotId], references: [id], onDelete: SetNull)
+  type          String?
+  title         String
+  message       String
+  icon          String?
+  actionUrl     String?
+  isRead        Boolean               @default(false)
+  alertDate     DateTime?             @db.Date
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([coldStorageId, isRead])
+  @@index([coldStorageId, createdAt])
+  @@index([userId])
+  @@index([lotId])
+  @@unique([userId, lotId, type, alertDate])
+}
