@@ -678,7 +678,7 @@ function OverviewTab({ vouchers, loading, rawSummary = {} }) {
                             <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                               {partyName}
                             </span>
-                            <span style={{ fontSize: 16, fontWeight: 700, color: isIncoming ? "#166534" : "#111827" }}>
+                            <span style={{ fontSize: 16, fontWeight: 700, color: isIncoming ? "#166534" : "#B91C1C" }}>
                               {isIncoming ? "+" : "-"}{fmt(v.totalAmount)}
                             </span>
                           </div>
@@ -1637,7 +1637,7 @@ function RegisterTab({ vouchers, loading, filterUsers, onRefetch }) {
                             <span style={{ fontSize: 13, fontWeight: 700, color: "#111827", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
                               {partyName}
                             </span>
-                            <span style={{ fontSize: 16, fontWeight: 700, color: isIncoming ? "#166534" : "#111827" }}>
+                            <span style={{ fontSize: 16, fontWeight: 700, color: isIncoming ? "#166534" : "#B91C1C" }}>
                               {isIncoming ? "+" : "-"}{fmt(v.totalAmount)}
                             </span>
                           </div>
